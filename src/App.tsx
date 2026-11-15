@@ -13,6 +13,7 @@ import PilihToko from './pages/PilihToko'
 import Cari from './pages/Cari'
 import Jual from './pages/Jual'
 import Ambil from './pages/Ambil'
+import RiwayatAmbil from './pages/RiwayatAmbil'
 import Nota, { NotaDetail } from './pages/Nota'
 import RiwayatStok from './pages/RiwayatStok'
 import Kelola from './pages/Kelola'
@@ -148,6 +149,7 @@ export default function App() {
             <Route path="/" element={<Cari />} />
             <Route path="/jual" element={<Jual />} />
             <Route path="/ambil" element={<Ambil />} />
+            <Route path="/ambil/riwayat" element={<RiwayatAmbil />} />
             <Route path="/nota" element={<Nota />} />
             <Route path="/nota/:id" element={<NotaDetail />} />
             <Route path="/opname" element={<Opname />} />

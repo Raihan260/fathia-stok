@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import Keranjang from '../components/Keranjang'
 import { catatPergerakan } from '../lib/api'
 import { useToko } from '../store/toko'
@@ -19,6 +20,11 @@ export default function Ambil() {
       tampilkanHarga={false}
       labelSimpan="Pindahkan ke toko"
       petunjuk="Angka yang tampil adalah stok gudang. Isi berapa yang diambil per ukuran, tambahkan ke daftar, lalu simpan sekali di akhir."
+      atas={
+        <Link to="/ambil/riwayat" className="text-sm font-medium text-pink-700 hover:underline">
+          Riwayat ambil →
+        </Link>
+      }
       onSimpan={async (baris) => {
         if (!sesi?.gudang) throw new Error('Gudang kategori ini belum ada')
         // Gudangnya dipakai bersama dua toko gamis dewasa, jadi tujuannya

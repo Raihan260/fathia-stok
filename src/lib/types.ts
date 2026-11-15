@@ -144,6 +144,25 @@ export interface Transaksi {
   transaksi_item?: TransaksiItem[]
 }
 
+/**
+ * Satu baris barang dalam sebuah pengambilan dari gudang.
+ *
+ * `waktu` sekaligus jadi penanda rombongan: seluruh baris yang disimpan dalam
+ * satu kali tekan punya waktu yang sama persis, karena ditulis dalam satu
+ * transaksi database. Jadi tidak ada nomor pengambilan yang perlu disimpan —
+ * waktunya sendiri sudah menyatukannya.
+ */
+export interface BarisPengambilan {
+  waktu: string
+  ke_toko: string | null
+  kode: string
+  nama: string
+  ukuran: string
+  jumlah: number
+  sisa_gudang: number | null
+  sisa_toko: number | null
+}
+
 /** Satu baris riwayat perubahan stok, sudah digabung dengan produk dan pelakunya. */
 export interface BarisRiwayat {
   id: string

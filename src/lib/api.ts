@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import type {
+  BarisPengambilan,
   BarisRiwayat,
   JenisMutasi,
   Kategori,
@@ -297,6 +298,30 @@ export async function ambilNamaPembeli(kategoriId: string): Promise<string[]> {
  * barisnya perlu menyebut email pelakunya dan `auth.users` tidak terbaca dari
  * sisi aplikasi. Fungsinya menolak pemanggil yang bukan admin.
  */
+/**
+ * Riwayat pengambilan barang dari gudang, sudah berkelompok per kejadian.
+ *
+ * Batasnya dihitung per PENGAMBILAN, bukan per baris: satu kali ambil bisa 16
+ * baris, dan batas per baris akan memotong rombongan di tengah — pengambilan
+ * yang tampil separuh lebih menyesatkan daripada yang tidak tampil.
+ *
+ * `tokoId` null berarti semua toko kategori ini; dipakai saat gudangnya
+ * dibagi dua toko dan yang ingin dilihat adalah seluruh keluar-masuknya.
+ */
+export async function riwayatPengambilan(
+  kategoriId: string,
+  tokoId?: string | null,
+  batas = 40,
+): Promise<BarisPengambilan[]> {
+  const { data, error } = await supabase.rpc('riwayat_pengambilan', {
+    p_kategori_id: kategoriId,
+    p_lokasi_id: tokoId ?? null,
+    p_batas: batas,
+  })
+  if (error) throw error
+  return (data ?? []) as BarisPengambilan[]
+}
+
 export async function riwayatPerubahan(
   kategoriId: string,
   jenis: JenisMutasi[] | null,
