@@ -119,6 +119,20 @@ export async function cariProduk(
   const kueri = bersihkan(q)
   if (kueri.length < 1) return []
 
+  /*
+   * Tidak dibatasi jumlahnya, sengaja.
+   *
+   * Dulu dibatasi 30, dan akibatnya terbalik dari maksudnya: membuka halaman
+   * Cari tanpa mengetik menampilkan SELURUH produk kategori itu, tapi begitu
+   * diketik "80" — dan hampir semua kode produknya diawali 80 — yang tampil
+   * tinggal 30 dari 58. Mengetik justru menyembunyikan barang, di halaman
+   * yang gunanya persis untuk menemukannya.
+   *
+   * Batasnya juga tidak membeli apa-apa: hasil pencarian selalu bagian dari
+   * yang sudah diunduh halaman ini saat dibuka (41 kB untuk 59 produk lengkap
+   * dengan ukuran dan stok tiap tempatnya), jadi mencari tidak mungkin lebih
+   * berat daripada membuka halamannya sendiri.
+   */
   const { data, error } = await supabase
     .from('produk')
     .select(PILIH_PRODUK)
@@ -126,7 +140,6 @@ export async function cariProduk(
     .eq('kategori_id', kategoriId)
     .or(`kode.ilike.%${kueri}%,nama.ilike.%${kueri}%`)
     .order('kode')
-    .limit(30)
 
   if (error) throw error
   return hanyaDijualDi(urutkanVarian((data ?? []) as unknown as Produk[]), tokoId)
