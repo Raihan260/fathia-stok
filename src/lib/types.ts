@@ -171,6 +171,13 @@ export interface Transaksi {
    */
   dibatalkan_at: string | null
   alasan_batal: string | null
+  /**
+   * Terisi kalau tanggal penjualannya pernah dipindah. `tanggal_asal` adalah
+   * tanggal PERTAMA nota ini, bukan tanggal sebelum pemindahan terakhir —
+   * yang ingin diketahui adalah dari mana ia berasal.
+   */
+  tanggal_asal: string | null
+  tanggal_diubah_at: string | null
   transaksi_item?: TransaksiItem[]
 }
 

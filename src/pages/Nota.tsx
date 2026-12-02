@@ -6,11 +6,12 @@ import {
   ambilTransaksiSatu,
   batalkanNota,
   hitungNotaBatal,
+  pindahTanggalNota,
   pesanGalat,
 } from '../lib/api'
 import { useToko } from '../store/toko'
 import type { Transaksi } from '../lib/types'
-import { jamSingkat, pcs, rupiah, tanggalPanjang, tanggalRingkas } from '../lib/types'
+import { hariIni, jamSingkat, pcs, rupiah, tanggalPanjang, tanggalRingkas } from '../lib/types'
 import { Galat, Kosong, Spinner } from '../components/ui'
 
 /** Daftar nota toko ini, terbaru dulu, dikelompokkan per tanggal. */
@@ -298,6 +299,27 @@ export function NotaDetail() {
   const [alasan, setAlasan] = useState('')
   const [membatalkan, setMembatalkan] = useState(false)
 
+  // Memindahkan tanggal tidak menyentuh stok sama sekali, jadi tidak perlu
+  // peringatan sekeras pembatalan — cukup satu kolom tanggal dan satu tombol.
+  const [mintaPindah, setMintaPindah] = useState(false)
+  const [tanggalBaru, setTanggalBaru] = useState('')
+  const [memindah, setMemindah] = useState(false)
+
+  async function pindahTanggal() {
+    if (!nota) return
+    setMemindah(true)
+    try {
+      await pindahTanggalNota(nota.id, tanggalBaru)
+      setNota(await ambilTransaksiSatu(nota.id))
+      setMintaPindah(false)
+      setGalat(null)
+    } catch (e) {
+      setGalat(pesanGalat(e))
+    } finally {
+      setMemindah(false)
+    }
+  }
+
   async function batalkan() {
     if (!nota) return
     setMembatalkan(true)
@@ -344,9 +366,18 @@ export function NotaDetail() {
           {/* Disebut hanya kalau memang berbeda. Nota susulan harus mengaku
               dirinya susulan — kalau tidak, nomor dan tanggalnya terbaca
               seperti nota yang dibuat hari itu juga. */}
-          {nota.created_at.slice(0, 10) !== nota.tanggal && (
+          {nota.created_at.slice(0, 10) !== nota.tanggal &&
+            // Kalau tanggal asalnya sama dengan hari pencatatan, kedua baris
+            // menunjuk hari yang sama persis. Satu baris cukup; dua baris yang
+            // mengatakan hal yang sama bikin orang mengira ada dua kejadian.
+            nota.tanggal_asal !== nota.created_at.slice(0, 10) && (
+              <p className="mt-0.5 text-[11px] text-amber-700">
+                dicatat menyusul pada {tanggalRingkas(nota.created_at.slice(0, 10))}
+              </p>
+            )}
+          {nota.tanggal_asal && nota.tanggal_asal !== nota.tanggal && (
             <p className="mt-0.5 text-[11px] text-amber-700">
-              dicatat menyusul pada {tanggalRingkas(nota.created_at.slice(0, 10))}
+              tanggalnya dipindah dari {tanggalRingkas(nota.tanggal_asal)}
             </p>
           )}
           <p className="mt-2 text-sm">
@@ -440,12 +471,60 @@ export function NotaDetail() {
           </div>
         </div>
       ) : (
-        <button
-          onClick={() => setMintaBatal(true)}
-          className="w-full rounded-xl border border-stone-300 py-3 text-sm font-medium text-stone-600 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700"
-        >
-          Batalkan nota
-        </button>
+        <div className="space-y-2">
+          {mintaPindah ? (
+            <div className="space-y-3 rounded-xl bg-amber-50 px-4 py-3 ring-1 ring-amber-200">
+              <p className="text-sm font-semibold text-amber-900">
+                Pindahkan nota {nota.nomor} ke tanggal lain?
+              </p>
+              <p className="text-xs leading-relaxed text-amber-900">
+                Stok tidak berubah — yang dibetulkan cuma hari penjualannya.
+                Nomornya ikut menyesuaikan deret hari yang baru, jadi bukan
+                lagi {nota.nomor}.
+              </p>
+              <input
+                type="date"
+                value={tanggalBaru}
+                max={hariIni()}
+                onChange={(e) => setTanggalBaru(e.target.value)}
+                className="w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-600"
+              />
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setMintaPindah(false)}
+                  disabled={memindah}
+                  className="flex-1 rounded-lg border border-stone-300 bg-white py-2.5 text-sm font-medium text-stone-600 disabled:opacity-60"
+                >
+                  Jangan
+                </button>
+                <button
+                  onClick={() => void pindahTanggal()}
+                  disabled={memindah || !tanggalBaru}
+                  className="flex-1 rounded-lg bg-amber-700 py-2.5 text-sm font-semibold text-white hover:bg-amber-800 disabled:opacity-60"
+                >
+                  {memindah ? 'Memindahkan…' : 'Pindahkan'}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              onClick={() => {
+                setTanggalBaru(nota.tanggal)
+                setMintaPindah(true)
+              }}
+              className="w-full rounded-xl border border-stone-300 py-3 text-sm font-medium text-stone-600 hover:border-amber-400 hover:bg-amber-50 hover:text-amber-800"
+            >
+              Ubah tanggal penjualan
+            </button>
+          )}
+
+          <button
+            onClick={() => setMintaBatal(true)}
+            className="w-full rounded-xl border border-stone-300 py-3 text-sm font-medium text-stone-600 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700"
+          >
+            Batalkan nota
+          </button>
+        </div>
       )}
 
       <p className="text-xs text-stone-400">

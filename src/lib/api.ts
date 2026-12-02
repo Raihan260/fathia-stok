@@ -338,6 +338,25 @@ export async function hitungNotaBatal(
 }
 
 /**
+ * Memindahkan nota ke tanggal penjualan yang benar.
+ *
+ * Stok tidak diapa-apakan — yang salah catatan harinya, bukan barangnya.
+ * Nomornya ikut pindah ke deret hari yang baru, karena nomor yang masih
+ * menyebut tanggal lama berbohong tentang tanggalnya sendiri.
+ */
+export async function pindahTanggalNota(
+  transaksiId: string,
+  tanggal: string,
+): Promise<{ nomor: string; tanggal: string; berubah: boolean }> {
+  const { data, error } = await supabase.rpc('pindah_tanggal_nota', {
+    p_transaksi_id: transaksiId,
+    p_tanggal: tanggal,
+  })
+  if (error) throw error
+  return data as { nomor: string; tanggal: string; berubah: boolean }
+}
+
+/**
  * Membatalkan nota dan mengembalikan stoknya ke toko asalnya.
  *
  * Notanya tidak dihapus: isinya tetap tersimpan, dan pengembalian stoknya
