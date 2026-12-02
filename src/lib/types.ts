@@ -74,6 +74,20 @@ export const jumlahDi = (v: Varian, lokasiId: string | null | undefined) =>
  * Perempuan" sudah menunjuk ke satu tempat. Yang punya dua baru butuh
  * pembeda, dan di situ nama tokonya ikut disebut.
  */
+/** Tanggal hari ini di zona Jakarta, bentuk YYYY-MM-DD — sama dengan yang
+ *  dipakai database untuk menentukan sebuah penjualan masuk hari mana. */
+export function hariIni(): string {
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' })
+}
+
+/** "2 Des" — cukup sebagai penanda tanggal yang bukan hari ini. */
+export function tanggalRingkas(iso: string): string {
+  return new Date(iso + 'T00:00:00').toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'short',
+  })
+}
+
 export function labelTempat(t: Tempat, tokoSekategori: number): string {
   const kat = t.kategori?.nama ?? ''
   if (t.jenis === 'gudang') return kat ? `Gudang ${kat}` : 'Gudang'

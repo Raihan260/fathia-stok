@@ -10,7 +10,7 @@ import {
 } from '../lib/api'
 import { useToko } from '../store/toko'
 import type { Transaksi } from '../lib/types'
-import { jamSingkat, pcs, rupiah, tanggalPanjang } from '../lib/types'
+import { jamSingkat, pcs, rupiah, tanggalPanjang, tanggalRingkas } from '../lib/types'
 import { Galat, Kosong, Spinner } from '../components/ui'
 
 /** Daftar nota toko ini, terbaru dulu, dikelompokkan per tanggal. */
@@ -341,6 +341,14 @@ export function NotaDetail() {
           <p className="mt-1 text-xs text-stone-500">
             {tanggalPanjang(nota.tanggal)} · {jamSingkat(nota.created_at)}
           </p>
+          {/* Disebut hanya kalau memang berbeda. Nota susulan harus mengaku
+              dirinya susulan — kalau tidak, nomor dan tanggalnya terbaca
+              seperti nota yang dibuat hari itu juga. */}
+          {nota.created_at.slice(0, 10) !== nota.tanggal && (
+            <p className="mt-0.5 text-[11px] text-amber-700">
+              dicatat menyusul pada {tanggalRingkas(nota.created_at.slice(0, 10))}
+            </p>
+          )}
           <p className="mt-2 text-sm">
             {nota.pembeli ?? <span className="text-stone-400">Tanpa nama pembeli</span>}
           </p>

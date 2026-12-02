@@ -227,12 +227,19 @@ export async function catatPenjualanToko(
   baris: { varian_id: string; jumlah: number }[],
   pembeli?: string | null,
   catatan?: string | null,
+  /**
+   * Tanggal PENJUALAN — kapan barangnya keluar, bukan kapan diketik.
+   * Selalu dikirim, supaya permintaan ini hanya cocok ke fungsi lima
+   * parameter dan tidak pernah ambigu dengan pembungkus lamanya.
+   */
+  tanggal?: string | null,
 ): Promise<{ id: string; nomor: string; tanggal: string; total: number; baris: number }> {
   const { data, error } = await supabase.rpc('catat_penjualan_toko', {
     p_lokasi_id: tokoId,
     p_baris: baris,
     p_pembeli: pembeli ?? null,
     p_catatan: catatan ?? null,
+    p_tanggal: tanggal ?? null,
   })
   if (error) throw error
   return data as { id: string; nomor: string; tanggal: string; total: number; baris: number }

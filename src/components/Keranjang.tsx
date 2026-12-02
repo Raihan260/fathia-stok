@@ -3,7 +3,7 @@ import { cariProduk, pesanGalat, produkPerKategori } from '../lib/api'
 import { useToko } from '../store/toko'
 import { useDraf } from '../store/draf'
 import type { Produk, Varian } from '../lib/types'
-import { jumlahDi, pcs, rupiah, statusDari } from '../lib/types'
+import { hariIni, jumlahDi, pcs, rupiah, statusDari, tanggalRingkas } from '../lib/types'
 import { Galat, Kosong, Spinner, TitikStatus } from '../components/ui'
 
 /**
@@ -31,6 +31,8 @@ export default function Keranjang({
   petunjuk,
   pakaiPembeli = false,
   saranPembeli = [],
+  tanggal,
+  onTanggal,
   onSimpan,
   atas,
 }: {
@@ -46,6 +48,13 @@ export default function Keranjang({
   petunjuk: string
   pakaiPembeli?: boolean
   saranPembeli?: string[]
+  /**
+   * Tanggal penjualan, kalau halamannya memang punya (hanya Jual).
+   * Dipisahkan dari tanggal pencatatan: nota susulan untuk kemarin tetap
+   * masuk hitungan kemarin, sementara waktu ketiknya tercatat apa adanya.
+   */
+  tanggal?: string
+  onTanggal?: (t: string) => void
   /** Mengembalikan kalimat yang ditampilkan setelah berhasil. */
   onSimpan: (
     baris: { varian_id: string; jumlah: number }[],
@@ -331,6 +340,23 @@ export default function Keranjang({
 
                 {/* Nama pembeli muncul bersama daftarnya: diisi saat pesanan
                     sudah lengkap dan tangan tidak lagi sibuk memilih barang. */}
+                {onTanggal && tanggal && (
+                  <label className="mt-2 flex items-center gap-2 text-xs text-stone-500">
+                    <span className="shrink-0">Tanggal penjualan</span>
+                    <input
+                      type="date"
+                      value={tanggal}
+                      max={hariIni()}
+                      onChange={(e) => onTanggal(e.target.value || hariIni())}
+                      className={`min-w-0 flex-1 rounded-lg border px-2 py-1.5 text-sm outline-none ${
+                        tanggal === hariIni()
+                          ? 'border-stone-300 text-stone-700'
+                          : 'border-amber-400 bg-amber-50 font-semibold text-amber-900'
+                      }`}
+                    />
+                  </label>
+                )}
+
                 {pakaiPembeli && (
                   <div className="mt-2">
                     <input
@@ -349,11 +375,24 @@ export default function Keranjang({
                 )}
               </>
             ) : (
-              terakhir && (
-                <p className="truncate pb-1.5 text-[11px] text-stone-400">
-                  terakhir: {terakhir}
-                </p>
-              )
+              /*
+                 Tanggal yang bukan hari ini WAJIB terlihat walau daftarnya
+                 terlipat. Menyimpan penjualan ke tanggal yang salah tanpa
+                 sadar adalah kekeliruan yang baru ketahuan berhari-hari
+                 kemudian, saat hitungan hariannya sudah dipakai.
+              */
+              <>
+                {tanggal && tanggal !== hariIni() && (
+                  <p className="pb-1.5 text-[11px] font-semibold text-amber-700">
+                    penjualan tanggal {tanggalRingkas(tanggal)}, bukan hari ini
+                  </p>
+                )}
+                {terakhir && (
+                  <p className="truncate pb-1.5 text-[11px] text-stone-400">
+                    terakhir: {terakhir}
+                  </p>
+                )}
+              </>
             )}
 
             <div
