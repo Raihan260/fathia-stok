@@ -1,13 +1,19 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
-import { ambilTransaksi, ambilTransaksiSatu, pesanGalat } from '../lib/api'
+import {
+  ambilTransaksi,
+  ambilTransaksiSatu,
+  batalkanNota,
+  hitungNotaBatal,
+  pesanGalat,
+} from '../lib/api'
 import { useToko } from '../store/toko'
 import type { Transaksi } from '../lib/types'
 import { jamSingkat, pcs, rupiah, tanggalPanjang } from '../lib/types'
 import { Galat, Kosong, Spinner } from '../components/ui'
 
 /** Daftar nota toko ini, terbaru dulu, dikelompokkan per tanggal. */
-export default function Nota() {
+export default function Nota({ admin = false }: { admin?: boolean }) {
   const sesi = useToko((s) => s.sesi)
   const lokasi = useLocation()
   const [daftar, setDaftar] = useState<Transaksi[]>([])
@@ -46,24 +52,44 @@ export default function Nota() {
   const semuaToko = param.get('semua') === '1'
   const q = param.get('cari') ?? ''
 
-  function ubahParam(baru: { semua?: boolean; cari?: string }) {
+  /*
+   * Saringan nota dibatalkan — hanya untuk admin.
+   *
+   * Nota yang dibatalkan sengaja hilang dari daftar harian supaya angkanya
+   * tidak menipu. Tapi hilang sama sekali berarti tidak ada yang bisa
+   * memeriksa: staf boleh membatalkan sendiri, dan pembatalan yang tak
+   * terlihat siapa pun adalah tempat paling nyaman untuk menyembunyikan
+   * barang yang keluar tanpa setoran. Jadi notanya tetap ada, satu ketukan
+   * jauhnya, dan jumlahnya ditampilkan tanpa perlu dicari.
+   */
+  const lihatBatal = admin && param.get('batal') === '1'
+  const [jumlahBatal, setJumlahBatal] = useState(0)
+
+  function ubahParam(baru: { semua?: boolean; cari?: string; batal?: boolean }) {
     const p = new URLSearchParams(param)
     if (baru.semua !== undefined) baru.semua ? p.set('semua', '1') : p.delete('semua')
     if (baru.cari !== undefined) baru.cari ? p.set('cari', baru.cari) : p.delete('cari')
+    if (baru.batal !== undefined) baru.batal ? p.set('batal', '1') : p.delete('batal')
     setParam(p, { replace: true })
   }
 
   useEffect(() => {
     if (!sesi) return
     setSibuk(true)
-    ambilTransaksi(sesi.kategori.id, semuaToko ? null : sesi.toko.id)
+    const toko = semuaToko ? null : sesi.toko.id
+    ambilTransaksi(sesi.kategori.id, toko, { hanyaBatal: lihatBatal })
       .then((d) => {
         setDaftar(d)
         setGalat(null)
       })
       .catch((e) => setGalat(pesanGalat(e)))
       .finally(() => setSibuk(false))
-  }, [sesi?.kategori.id, sesi?.toko.id, semuaToko])
+    if (admin) {
+      hitungNotaBatal(sesi.kategori.id, toko)
+        .then(setJumlahBatal)
+        .catch(() => setJumlahBatal(0)) // angka pengawasan, bukan hal yang boleh menggagalkan halaman
+    }
+  }, [sesi?.kategori.id, sesi?.toko.id, semuaToko, lihatBatal, admin])
 
   const kueri = q.trim().toLowerCase()
   const tampil = kueri
@@ -85,11 +111,28 @@ export default function Nota() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-lg font-semibold">Riwayat nota</h1>
+        <h1 className="text-lg font-semibold">
+          {lihatBatal ? 'Nota dibatalkan' : 'Riwayat nota'}
+        </h1>
         <Link to="/jual" className="text-sm font-medium text-pink-700 hover:underline">
           ← Jual
         </Link>
       </div>
+
+      {admin && (jumlahBatal > 0 || lihatBatal) && (
+        <button
+          onClick={() => ubahParam({ batal: !lihatBatal })}
+          className="w-full rounded-lg bg-stone-100 px-3 py-2 text-left text-xs text-stone-600 hover:bg-stone-200"
+        >
+          {lihatBatal ? (
+            <>← Kembali ke nota yang berlaku</>
+          ) : (
+            <>
+              <span className="font-semibold">{jumlahBatal} nota dibatalkan</span> · lihat
+            </>
+          )}
+        </button>
+      )}
 
       {banyakToko && sesi && (
         <div className="flex overflow-hidden rounded-lg ring-1 ring-stone-300">
@@ -128,9 +171,11 @@ export default function Nota() {
           teks={
             kueri
               ? `Tidak ada nota yang cocok dengan "${q}".`
-              : banyakToko && !semuaToko && sesi
-                ? `Belum ada nota dari ${sesi.toko.nama}.`
-                : 'Belum ada nota.'
+              : lihatBatal
+                ? 'Tidak ada nota yang dibatalkan.'
+                : banyakToko && !semuaToko && sesi
+                  ? `Belum ada nota dari ${sesi.toko.nama}.`
+                  : 'Belum ada nota.'
           }
         />
       ) : (
@@ -151,7 +196,11 @@ export default function Nota() {
                       state={{ dari: lokasi.search }}
                       className="flex items-center gap-3 rounded-xl bg-white px-4 py-3 shadow-sm ring-1 ring-stone-200 hover:bg-stone-50"
                     >
-                      <span className="shrink-0 rounded bg-stone-900 px-2 py-0.5 font-mono text-xs font-bold text-white">
+                      <span
+                        className={`shrink-0 rounded px-2 py-0.5 font-mono text-xs font-bold text-white ${
+                          t.dibatalkan_at ? 'bg-rose-700' : 'bg-stone-900'
+                        }`}
+                      >
                         {t.nomor}
                       </span>
                       <span className="min-w-0 flex-1 truncate text-sm">
@@ -194,6 +243,28 @@ export function NotaDetail() {
   const [nota, setNota] = useState<Transaksi | null>(null)
   const [sibuk, setSibuk] = useState(true)
   const [galat, setGalat] = useState<string | null>(null)
+
+  // Pembatalan dikonfirmasi lewat panel di halaman ini, bukan confirm() bawaan
+  // peramban: tindakannya mengembalikan stok, dan itu perlu dijelaskan dengan
+  // kalimat utuh — bukan satu baris di kotak sistem yang tidak bisa diatur.
+  const [mintaBatal, setMintaBatal] = useState(false)
+  const [alasan, setAlasan] = useState('')
+  const [membatalkan, setMembatalkan] = useState(false)
+
+  async function batalkan() {
+    if (!nota) return
+    setMembatalkan(true)
+    try {
+      await batalkanNota(nota.id, alasan)
+      setNota(await ambilTransaksiSatu(nota.id))
+      setMintaBatal(false)
+      setGalat(null)
+    } catch (e) {
+      setGalat(pesanGalat(e))
+    } finally {
+      setMembatalkan(false)
+    }
+  }
 
   useEffect(() => {
     if (!id) return
@@ -258,13 +329,69 @@ export function NotaDetail() {
             <span className="flex-1 text-sm text-stone-500">
               {item.length} baris · {pcs(totalPcs)}
             </span>
-            <span className="text-xl font-bold tabular-nums">{rupiah(nota.total)}</span>
+            <span
+              className={`text-xl font-bold tabular-nums ${
+                nota.dibatalkan_at ? 'text-stone-400 line-through' : ''
+              }`}
+            >
+              {rupiah(nota.total)}
+            </span>
           </div>
           {nota.catatan && (
             <p className="mt-2 text-xs text-stone-500">Catatan: {nota.catatan}</p>
           )}
         </footer>
       </article>
+
+      {nota.dibatalkan_at ? (
+        <div className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-900 ring-1 ring-rose-200">
+          <p className="font-semibold">Nota ini dibatalkan</p>
+          <p className="mt-1 text-xs leading-relaxed">
+            {tanggalPanjang(nota.dibatalkan_at.slice(0, 10))} ·{' '}
+            {jamSingkat(nota.dibatalkan_at)}. Stoknya sudah dikembalikan ke toko.
+            {nota.alasan_batal && <> Alasan: {nota.alasan_batal}</>}
+          </p>
+        </div>
+      ) : mintaBatal ? (
+        <div className="space-y-3 rounded-xl bg-rose-50 px-4 py-3 ring-1 ring-rose-200">
+          <p className="text-sm font-semibold text-rose-900">Batalkan nota {nota.nomor}?</p>
+          <p className="text-xs leading-relaxed text-rose-900">
+            {pcs(totalPcs)} akan dikembalikan ke stok{' '}
+            {nota.lokasi?.nama ?? 'toko asalnya'}. Notanya tidak dihapus — ia
+            tetap tersimpan dan bisa dilihat admin, tapi tidak lagi dihitung
+            sebagai penjualan.
+          </p>
+          <input
+            value={alasan}
+            onChange={(e) => setAlasan(e.target.value)}
+            placeholder="Alasan (boleh kosong)"
+            className="w-full rounded-lg border border-rose-200 bg-white px-3 py-2 text-sm outline-none focus:border-rose-500"
+          />
+          <div className="flex gap-2">
+            <button
+              onClick={() => setMintaBatal(false)}
+              disabled={membatalkan}
+              className="flex-1 rounded-lg border border-stone-300 bg-white py-2.5 text-sm font-medium text-stone-600 disabled:opacity-60"
+            >
+              Jangan
+            </button>
+            <button
+              onClick={() => void batalkan()}
+              disabled={membatalkan}
+              className="flex-1 rounded-lg bg-rose-700 py-2.5 text-sm font-semibold text-white hover:bg-rose-800 disabled:opacity-60"
+            >
+              {membatalkan ? 'Membatalkan…' : 'Ya, batalkan'}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          onClick={() => setMintaBatal(true)}
+          className="w-full rounded-xl border border-stone-300 py-3 text-sm font-medium text-stone-600 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700"
+        >
+          Batalkan nota
+        </button>
+      )}
 
       <p className="text-xs text-stone-400">
         Harga di nota ini adalah harga saat transaksi terjadi. Perubahan harga

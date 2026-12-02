@@ -97,6 +97,15 @@ export type JenisMutasi =
   | 'pindah_ke_toko'
   | 'hitung_ulang'
   | 'koreksi'
+  /**
+   * Stok kembali karena notanya dibatalkan.
+   *
+   * Sengaja dibedakan dari 'koreksi': koreksi berarti catatannya yang meleset
+   * dari kenyataan, ini kebalikannya — barangnya memang tidak pernah keluar,
+   * catatannya yang dibetulkan. Dicampur jadi satu, "berapa sering salah
+   * input nota" jadi pertanyaan yang tidak bisa dijawab.
+   */
+  | 'batal_jual'
 
 export interface Mutasi {
   id: string
@@ -141,6 +150,13 @@ export interface Transaksi {
   lokasi_id: string | null
   /** Nama toko asal nota; ikut tersimpan sejak satu kategori bisa punya dua. */
   lokasi?: { nama: string } | null
+  /**
+   * Terisi kalau notanya dibatalkan. Notanya tidak dihapus — isinya tetap
+   * tersimpan utuh, cuma tidak muncul di daftar biasa dan tidak dihitung
+   * sebagai penjualan.
+   */
+  dibatalkan_at: string | null
+  alasan_batal: string | null
   transaksi_item?: TransaksiItem[]
 }
 
@@ -198,6 +214,7 @@ export const LABEL_MUTASI: Record<JenisMutasi, string> = {
   pindah_ke_toko: 'Gudang → toko',
   hitung_ulang: 'Hitung ulang',
   koreksi: 'Koreksi',
+  batal_jual: 'Nota dibatalkan',
 }
 
 /** Status bukan lagi data tersimpan — diturunkan dari jumlah. */

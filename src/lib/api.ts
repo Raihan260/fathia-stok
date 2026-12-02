@@ -251,7 +251,11 @@ export async function aturTokoProduk(produkId: string, tokoIds: string[]): Promi
 export async function ambilTransaksi(
   kategoriId: string,
   tokoId?: string | null,
-  batas = 100,
+  opsi?: {
+    /** true = justru HANYA yang dibatalkan. Dipakai saringan khusus admin. */
+    hanyaBatal?: boolean
+    batas?: number
+  },
 ): Promise<Transaksi[]> {
   let kueri = supabase
     .from('transaksi')
@@ -259,9 +263,54 @@ export async function ambilTransaksi(
     .eq('kategori_id', kategoriId)
   if (tokoId) kueri = kueri.eq('lokasi_id', tokoId)
 
-  const { data, error } = await kueri.order('created_at', { ascending: false }).limit(batas)
+  // Nota yang dibatalkan disingkirkan dari daftar biasa. Ia tidak dihapus,
+  // cuma tidak lagi dihitung sebagai penjualan — dan membiarkannya tetap
+  // tampil akan membuat daftar hariannya menipu.
+  kueri = opsi?.hanyaBatal
+    ? kueri.not('dibatalkan_at', 'is', null)
+    : kueri.is('dibatalkan_at', null)
+
+  const { data, error } = await kueri
+    .order('created_at', { ascending: false })
+    .limit(opsi?.batas ?? 100)
   if (error) throw error
   return (data ?? []) as unknown as Transaksi[]
+}
+
+/** Berapa nota yang dibatalkan — angka pengawasan, hanya ditampilkan ke admin. */
+export async function hitungNotaBatal(
+  kategoriId: string,
+  tokoId?: string | null,
+): Promise<number> {
+  let kueri = supabase
+    .from('transaksi')
+    .select('id', { count: 'exact', head: true })
+    .eq('kategori_id', kategoriId)
+    .not('dibatalkan_at', 'is', null)
+  if (tokoId) kueri = kueri.eq('lokasi_id', tokoId)
+  const { count, error } = await kueri
+  if (error) throw error
+  return count ?? 0
+}
+
+/**
+ * Membatalkan nota dan mengembalikan stoknya ke toko asalnya.
+ *
+ * Notanya tidak dihapus: isinya tetap tersimpan, dan pengembalian stoknya
+ * tercatat sebagai pergerakan tersendiri lengkap dengan pelakunya. Stok yang
+ * naik tanpa sebab yang bisa dibaca persis yang membuat angka jadi tidak bisa
+ * dipercaya.
+ */
+export async function batalkanNota(
+  transaksiId: string,
+  alasan?: string | null,
+): Promise<{ nomor: string; baris: number; pcs: number }> {
+  const { data, error } = await supabase.rpc('batalkan_nota', {
+    p_transaksi_id: transaksiId,
+    p_alasan: alasan ?? null,
+  })
+  if (error) throw error
+  return data as { nomor: string; baris: number; pcs: number }
 }
 
 export async function ambilTransaksiSatu(id: string): Promise<Transaksi | null> {

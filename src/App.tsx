@@ -150,7 +150,7 @@ export default function App() {
             <Route path="/jual" element={<Jual />} />
             <Route path="/ambil" element={<Ambil />} />
             <Route path="/ambil/riwayat" element={<RiwayatAmbil />} />
-            <Route path="/nota" element={<Nota />} />
+            <Route path="/nota" element={<Nota admin={admin} />} />
             <Route path="/nota/:id" element={<NotaDetail />} />
             <Route path="/opname" element={<Opname />} />
             <Route

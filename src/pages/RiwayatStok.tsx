@@ -20,7 +20,11 @@ import { Galat, Kosong, Spinner } from '../components/ui'
 type Saringan = 'penyesuaian' | 'semua'
 
 const JENIS_SARINGAN: Record<Saringan, JenisMutasi[] | null> = {
-  penyesuaian: ['koreksi', 'hitung_ulang'],
+  // Pembatalan nota ikut di sini, bukan di "semua" saja. Ketiganya satu jenis
+  // kejadian: perubahan stok yang BUKAN berasal dari jual-beli biasa. Staf
+  // boleh membatalkan notanya sendiri, dan pembatalan yang tidak muncul di
+  // tampilan bawaan halaman pengawasan sama saja dengan tanpa pengawasan.
+  penyesuaian: ['koreksi', 'hitung_ulang', 'batal_jual'],
   semua: null,
 }
 
