@@ -248,13 +248,20 @@ export async function aturTokoProduk(produkId: string, tokoIds: string[]): Promi
  * tampil nyaris kosong hanya karena notanya kalah banyak — bukan karena
  * memang tidak ada.
  */
+/** Berapa nota yang diambil sekali muat. Sisanya lewat "Muat lebih banyak". */
+export const NOTA_PER_HALAMAN = 50
+
 export async function ambilTransaksi(
   kategoriId: string,
   tokoId?: string | null,
   opsi?: {
     /** true = justru HANYA yang dibatalkan. Dipakai saringan khusus admin. */
     hanyaBatal?: boolean
+    /** Dicari di NOMOR dan NAMA PEMBELI, di database — bukan di hasil yang
+     *  sudah terambil. Lihat alasannya di bawah. */
+    cari?: string
     batas?: number
+    lewati?: number
   },
 ): Promise<Transaksi[]> {
   let kueri = supabase
@@ -270,9 +277,26 @@ export async function ambilTransaksi(
     ? kueri.not('dibatalkan_at', 'is', null)
     : kueri.is('dibatalkan_at', null)
 
+  /*
+   * Pencarian dijalankan di database, bukan atas daftar yang sudah terambil.
+   *
+   * Sebelumnya hanya menyaring yang sudah dimuat, dan begitu notanya lebih
+   * banyak daripada satu kali muat, mencari nama pembeli dari bulan lalu
+   * menjawab "tidak ada" — padahal notanya ada. Itu kekeliruan yang paling
+   * berbahaya bentuknya: bukan error yang kelihatan, melainkan jawaban salah
+   * yang terdengar pasti.
+   */
+  const kueriCari = (opsi?.cari ?? '').trim().replace(/[%,()]/g, ' ')
+  if (kueriCari) {
+    kueri = kueri.or(`nomor.ilike.%${kueriCari}%,pembeli.ilike.%${kueriCari}%`)
+  }
+
+  const batas = opsi?.batas ?? NOTA_PER_HALAMAN
+  const lewati = opsi?.lewati ?? 0
+
   const { data, error } = await kueri
     .order('created_at', { ascending: false })
-    .limit(opsi?.batas ?? 100)
+    .range(lewati, lewati + batas - 1)
   if (error) throw error
   return (data ?? []) as unknown as Transaksi[]
 }

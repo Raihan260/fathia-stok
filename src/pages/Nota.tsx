@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import {
+  NOTA_PER_HALAMAN,
   ambilTransaksi,
   ambilTransaksiSatu,
   batalkanNota,
@@ -73,32 +74,68 @@ export default function Nota({ admin = false }: { admin?: boolean }) {
     setParam(p, { replace: true })
   }
 
+  /*
+   * Dimuat sepotong demi sepotong, bukan sekaligus.
+   *
+   * Sebelumnya halaman ini mengambil 100 nota terakhir dan berhenti di situ.
+   * Begitu notanya lewat 100 — Gamis Anak sudah 181 — yang lebih lama tidak
+   * pernah terambil, dan dari layar tampak seperti hilang. `adaLagi` dipakai
+   * untuk tahu apakah masih ada sisanya: kalau satu muatan datang penuh,
+   * kemungkinan besar masih ada lanjutannya.
+   */
+  const [adaLagi, setAdaLagi] = useState(false)
+  const [muatLagi, setMuatLagi] = useState(false)
+
+  const tokoKueri = semuaToko ? null : (sesi?.toko.id ?? null)
+
+  // Mengetik tidak langsung menembak database tiap huruf.
+  const [cariTunda, setCariTunda] = useState(q)
+  useEffect(() => {
+    const t = setTimeout(() => setCariTunda(q), 250)
+    return () => clearTimeout(t)
+  }, [q])
+
   useEffect(() => {
     if (!sesi) return
     setSibuk(true)
-    const toko = semuaToko ? null : sesi.toko.id
-    ambilTransaksi(sesi.kategori.id, toko, { hanyaBatal: lihatBatal })
+    ambilTransaksi(sesi.kategori.id, tokoKueri, {
+      hanyaBatal: lihatBatal,
+      cari: cariTunda,
+    })
       .then((d) => {
         setDaftar(d)
+        setAdaLagi(d.length === NOTA_PER_HALAMAN)
         setGalat(null)
       })
       .catch((e) => setGalat(pesanGalat(e)))
       .finally(() => setSibuk(false))
     if (admin) {
-      hitungNotaBatal(sesi.kategori.id, toko)
+      hitungNotaBatal(sesi.kategori.id, tokoKueri)
         .then(setJumlahBatal)
         .catch(() => setJumlahBatal(0)) // angka pengawasan, bukan hal yang boleh menggagalkan halaman
     }
-  }, [sesi?.kategori.id, sesi?.toko.id, semuaToko, lihatBatal, admin])
+  }, [sesi?.kategori.id, tokoKueri, semuaToko, lihatBatal, admin, cariTunda])
+
+  async function ambilLanjutannya() {
+    if (!sesi) return
+    setMuatLagi(true)
+    try {
+      const d = await ambilTransaksi(sesi.kategori.id, tokoKueri, {
+        hanyaBatal: lihatBatal,
+        cari: cariTunda,
+        lewati: daftar.length,
+      })
+      setDaftar([...daftar, ...d])
+      setAdaLagi(d.length === NOTA_PER_HALAMAN)
+    } catch (e) {
+      setGalat(pesanGalat(e))
+    } finally {
+      setMuatLagi(false)
+    }
+  }
 
   const kueri = q.trim().toLowerCase()
-  const tampil = kueri
-    ? daftar.filter(
-        (t) =>
-          t.nomor.toLowerCase().includes(kueri) ||
-          (t.pembeli ?? '').toLowerCase().includes(kueri),
-      )
-    : daftar
+  const tampil = daftar
 
   // Dikelompokkan per tanggal supaya terbaca sebagai catatan harian, bukan
   // satu daftar panjang tanpa jeda.
@@ -229,6 +266,16 @@ export default function Nota({ admin = false }: { admin?: boolean }) {
               </ul>
             </section>
           ))}
+
+          {adaLagi && (
+            <button
+              onClick={() => void ambilLanjutannya()}
+              disabled={muatLagi}
+              className="w-full rounded-xl border border-stone-300 py-3 text-sm font-medium text-stone-600 hover:bg-stone-50 disabled:opacity-60"
+            >
+              {muatLagi ? 'Memuat…' : 'Muat nota yang lebih lama'}
+            </button>
+          )}
         </div>
       )}
     </div>
