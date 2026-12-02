@@ -76,7 +76,11 @@ export default function Navigasi({
 
   // Halaman yang ada di dalam panel: tabnya ikut menyala supaya jelas posisi
   // sekarang di mana, walaupun bukan salah satu dari tiga tab utama.
-  const diLainnya = ['/nota', '/opname', '/kelola', '/riwayat'].some((p) =>
+  //
+  // `/nota` tidak lagi di sini — riwayat nota hanya dibuka lewat halaman Jual,
+  // sama seperti riwayat ambil lewat halaman Ambil. Yang menyala saat membuka
+  // riwayat nota adalah tab Jual (lihat `jugaAktifDi` di bawah).
+  const diLainnya = ['/opname', '/kelola', '/riwayat'].some((p) =>
     lokasi.pathname.startsWith(p),
   )
 
@@ -93,12 +97,14 @@ export default function Navigasi({
             <div className="mx-auto max-w-2xl px-4 pb-[env(safe-area-inset-bottom)] pt-3">
               <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-stone-300" />
 
+              {/*
+                Riwayat nota sengaja TIDAK di sini. Ia dibuka dari halaman
+                Jual, satu tempat dengan pekerjaan yang menghasilkannya —
+                sama seperti riwayat ambil yang dibuka dari halaman Ambil.
+                Dua pintu ke halaman yang sama hanya menambah panjang panel
+                ini tanpa menambah jalan baru ke mana pun.
+              */}
               <nav className="space-y-1">
-                <BarisPanel
-                  label="Riwayat nota"
-                  ket="Penjualan yang sudah tercatat"
-                  onClick={() => navigate('/nota')}
-                />
                 <BarisPanel
                   label="Hitung fisik"
                   ket="Hitung ulang, tambah, atau kurangi stok"
@@ -156,7 +162,7 @@ export default function Navigasi({
       <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-stone-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-2xl pb-[env(safe-area-inset-bottom)]">
           <Tab ke="/" label="Cari" ikon={<IkonCari />} />
-          <Tab ke="/jual" label="Jual" ikon={<IkonJual />} />
+          <Tab ke="/jual" label="Jual" ikon={<IkonJual />} jugaAktifDi={['/nota']} />
           <Tab ke="/ambil" label="Ambil" ikon={<IkonAmbil />} />
           <button
             onClick={() => setBuka((b) => !b)}
@@ -173,14 +179,35 @@ export default function Navigasi({
   )
 }
 
-function Tab({ ke, label, ikon }: { ke: string; label: string; ikon: React.ReactNode }) {
+function Tab({
+  ke,
+  label,
+  ikon,
+  /**
+   * Alamat lain yang ikut menyalakan tab ini.
+   *
+   * Riwayat ambil tinggal di `/ambil/riwayat`, jadi tab Ambil menyala sendiri
+   * karena alamatnya berawalan sama. Riwayat nota tinggal di `/nota`, yang
+   * tidak berawalan `/jual` — tanpa ini, membukanya membuat semua tab padam
+   * dan tidak ada yang menunjukkan posisi sekarang.
+   */
+  jugaAktifDi = [],
+}: {
+  ke: string
+  label: string
+  ikon: React.ReactNode
+  jugaAktifDi?: string[]
+}) {
+  const lokasi = useLocation()
+  const lewatJalanLain = jugaAktifDi.some((p) => lokasi.pathname.startsWith(p))
+
   return (
     <NavLink
       to={ke}
       end={ke === '/'}
       className={({ isActive }) =>
         `flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-semibold ${
-          isActive ? 'text-pink-700' : 'text-stone-400'
+          isActive || lewatJalanLain ? 'text-pink-700' : 'text-stone-400'
         }`
       }
     >
