@@ -200,6 +200,45 @@ export interface BarisPengambilan {
   sisa_toko: number | null
 }
 
+/**
+ * Satu ukuran yang perlu ditambah di toko yang sedang dibuka.
+ *
+ * `cukup_toko` dan `cukup_total` sama-sama dalam satuan hari, dan dipakai untuk
+ * dua keputusan yang berbeda: yang pertama menentukan seberapa mendesak, yang
+ * kedua menentukan apakah gudang masih bisa menutupi atau memang harus dipesan.
+ */
+export interface BarisPerluTambah {
+  varian_id: string
+  kode: string
+  nama: string
+  ukuran: string
+  /** Pcs yang keluar selama jendela penghitungan, di toko ini saja. */
+  terjual: number
+  sisa_toko: number
+  sisa_gudang: number
+  cukup_toko: number
+  cukup_total: number
+}
+
+/** Jendela penghitungan laju jual, dalam hari. Juga dipakai di teks layar. */
+export const HARI_LAJU_JUAL = 30
+
+/** Barang masuk daftar kalau stok tokonya tidak cukup sekian hari lagi. */
+export const HORIZON_PERLU_TAMBAH = 14
+
+/**
+ * "habis", "±3 hari lagi" — seberapa lama lagi sisanya bertahan.
+ *
+ * Dibulatkan ke bawah dan diberi tanda kira-kira, karena angkanya memang
+ * perkiraan: ia menganggap laju jual minggu depan sama dengan laju jual bulan
+ * lalu. "4,3 hari" akan terbaca seolah-olah hasil pengukuran.
+ */
+export function sisaHari(hari: number): string {
+  if (hari <= 0) return 'habis'
+  const bulat = Math.floor(hari)
+  return bulat < 1 ? 'kurang dari sehari' : `±${bulat} hari lagi`
+}
+
 /** Satu baris riwayat perubahan stok, sudah digabung dengan produk dan pelakunya. */
 export interface BarisRiwayat {
   id: string

@@ -1,6 +1,7 @@
 import { supabase } from './supabase'
 import type {
   BarisPengambilan,
+  BarisPerluTambah,
   BarisRiwayat,
   JenisMutasi,
   Kategori,
@@ -11,7 +12,13 @@ import type {
   Transaksi,
   Varian,
 } from './types'
-import { bandingkanUkuran, stokDi, urutanUkuran } from './types'
+import {
+  bandingkanUkuran,
+  HARI_LAJU_JUAL,
+  HORIZON_PERLU_TAMBAH,
+  stokDi,
+  urutanUkuran,
+} from './types'
 
 // Stok ikut terbawa sebagai baris per tempat. Semua tempat milik kategorinya
 // ikut, bukan cuma toko yang sedang dibuka: halaman Cari menampilkan stok toko
@@ -432,6 +439,31 @@ export async function riwayatPengambilan(
   })
   if (error) throw error
   return (data ?? []) as BarisPengambilan[]
+}
+
+/**
+ * Barang yang perlu ditambah di toko yang sedang dibuka.
+ *
+ * Seluruh hitungannya dikerjakan database: menariknya mentah-mentah ke sini
+ * berarti mengangkut seluruh baris nota sebulan hanya untuk menjumlahkannya di
+ * HP. Yang pulang cuma barisnya sendiri, sudah terurut dari yang paling
+ * mendesak.
+ *
+ * Gudang tidak perlu disebut — fungsinya mencarinya sendiri dari kategori toko
+ * ini, jadi tidak ada kemungkinan terkirim gudang yang keliru.
+ */
+export async function perluDitambah(
+  tokoId: string,
+  hari = HARI_LAJU_JUAL,
+  horizon = HORIZON_PERLU_TAMBAH,
+): Promise<BarisPerluTambah[]> {
+  const { data, error } = await supabase.rpc('perlu_ditambah', {
+    p_lokasi_id: tokoId,
+    p_hari: hari,
+    p_horizon: horizon,
+  })
+  if (error) throw error
+  return (data ?? []) as BarisPerluTambah[]
 }
 
 export async function riwayatPerubahan(
