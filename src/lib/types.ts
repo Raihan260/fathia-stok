@@ -80,6 +80,56 @@ export function hariIni(): string {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' })
 }
 
+/**
+ * Hitung-hitungan tanggal untuk laporan.
+ *
+ * Semuanya memakai teks 'YYYY-MM-DD' dan jam 00:00 UTC, bukan Date lokal.
+ * Date lokal menggeser tanggal setiap kali zona waktu peramban berbeda dari
+ * Jakarta, dan laporan yang tanggalnya bergeser sehari adalah laporan yang
+ * salah tanpa kelihatan salah.
+ */
+const hariUTC = (iso: string) => new Date(iso + 'T00:00:00Z')
+const keIso = (d: Date) => d.toISOString().slice(0, 10)
+
+export function tambahHari(iso: string, n: number): string {
+  const d = hariUTC(iso)
+  d.setUTCDate(d.getUTCDate() + n)
+  return keIso(d)
+}
+
+/** Senin sebagai awal minggu — itu awal minggu dagang, bukan Minggu. */
+export function awalMinggu(iso: string): string {
+  const d = hariUTC(iso)
+  const geser = (d.getUTCDay() + 6) % 7 // Senin = 0
+  return tambahHari(iso, -geser)
+}
+
+export function awalBulan(iso: string): string {
+  return iso.slice(0, 8) + '01'
+}
+
+export function tambahBulan(iso: string, n: number): string {
+  const d = hariUTC(awalBulan(iso))
+  d.setUTCMonth(d.getUTCMonth() + n)
+  return keIso(d)
+}
+
+export function akhirBulan(iso: string): string {
+  return tambahHari(tambahBulan(iso, 1), -1)
+}
+
+/** Yang lebih awal dari dua tanggal. */
+export const tanggalTerkecil = (a: string, b: string) => (a < b ? a : b)
+
+/** "16 Des 2026" — dipakai di judul periode, jadi tahunnya ikut. */
+export const tanggalSedang = (iso: string) =>
+  hariUTC(iso).toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+
 /** "2 Des" — cukup sebagai penanda tanggal yang bukan hari ini. */
 export function tanggalRingkas(iso: string): string {
   return new Date(iso + 'T00:00:00').toLocaleDateString('id-ID', {
@@ -218,6 +268,82 @@ export interface BarisPerluTambah {
   sisa_gudang: number
   cukup_toko: number
   cukup_total: number
+}
+
+/** Satu baris rincian barang terjual dalam sebuah periode laporan. */
+export interface BarisTerjual {
+  kode: string
+  nama: string
+  ukuran: string
+  pcs: number
+  nilai: number
+}
+
+export interface RekapAngka {
+  omzet: number
+  nota: number
+  pcs: number
+}
+
+export interface Rekap extends RekapAngka {
+  /**
+   * Periode sebelumnya dengan panjang hari yang SAMA — bukan periode penuh.
+   * Rabu siang, "minggu ini" baru tiga hari; dibandingkan dengan tujuh hari
+   * penuh minggu lalu, tiap awal minggu akan terbaca seperti kemerosotan.
+   */
+  banding: (RekapAngka & { dari: string; sampai: string }) | null
+  /** Transaksi paling awal yang pernah tercatat; null kalau belum ada apa-apa. */
+  mulai_data: string | null
+  barang: BarisTerjual[]
+}
+
+export type ModePeriode = 'hari' | 'minggu' | 'bulan'
+
+export interface Periode {
+  dari: string
+  sampai: string
+  dariBanding: string
+  /** Tanggal terakhir periode ini seandainya sudah berjalan penuh. */
+  akhirPenuh: string
+  judul: string
+}
+
+/**
+ * Periode yang sedang dilihat, dari mode dan berapa langkah mundur.
+ *
+ * `sampai` tidak pernah melewati hari ini: periode berjalan dihitung sampai
+ * sekarang saja, dan `akhirPenuh` menyimpan kapan ia sebenarnya berakhir
+ * supaya layar bisa menyebut periodenya belum selesai.
+ */
+export function hitungPeriode(mode: ModePeriode, geser: number, kini = hariIni()): Periode {
+  if (mode === 'hari') {
+    const d = tambahHari(kini, geser)
+    return { dari: d, sampai: d, dariBanding: tambahHari(d, -1), akhirPenuh: d, judul: tanggalSedang(d) }
+  }
+  if (mode === 'minggu') {
+    const awal = tambahHari(awalMinggu(kini), geser * 7)
+    const akhir = tambahHari(awal, 6)
+    return {
+      dari: awal,
+      sampai: tanggalTerkecil(akhir, kini),
+      dariBanding: tambahHari(awal, -7),
+      akhirPenuh: akhir,
+      judul: `${tanggalSedang(awal)} – ${tanggalSedang(akhir)}`,
+    }
+  }
+  const awal = tambahBulan(kini, geser)
+  const akhir = akhirBulan(awal)
+  return {
+    dari: awal,
+    sampai: tanggalTerkecil(akhir, kini),
+    dariBanding: tambahBulan(awal, -1),
+    akhirPenuh: akhir,
+    judul: hariUTC(awal).toLocaleDateString('id-ID', {
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }),
+  }
 }
 
 /** Jendela penghitungan laju jual, dalam hari. Juga dipakai di teks layar. */

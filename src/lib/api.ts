@@ -6,7 +6,9 @@ import type {
   JenisMutasi,
   Kategori,
   Mutasi,
+  Periode,
   Produk,
+  Rekap,
   Role,
   Tempat,
   Transaksi,
@@ -439,6 +441,31 @@ export async function riwayatPengambilan(
   })
   if (error) throw error
   return (data ?? []) as BarisPengambilan[]
+}
+
+/**
+ * Rekap penjualan satu periode: totalnya, pembandingnya, dan rincian barangnya.
+ *
+ * Satu panggilan untuk ketiganya. Totalnya tidak berarti tanpa pembanding, dan
+ * pertanyaan sesudah melihat total selalu "dari barang apa" — tiga panggilan
+ * terpisah berarti tiga kali tunggu untuk satu layar.
+ *
+ * `tokoId` null berarti seluruh toko kategori ini.
+ */
+export async function rekapPenjualan(
+  kategoriId: string,
+  tokoId: string | null,
+  p: Periode,
+): Promise<Rekap> {
+  const { data, error } = await supabase.rpc('rekap_penjualan', {
+    p_kategori_id: kategoriId,
+    p_lokasi_id: tokoId,
+    p_dari: p.dari,
+    p_sampai: p.sampai,
+    p_dari_banding: p.dariBanding,
+  })
+  if (error) throw error
+  return data as Rekap
 }
 
 /**

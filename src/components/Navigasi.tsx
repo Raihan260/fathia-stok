@@ -80,7 +80,7 @@ export default function Navigasi({
   // `/nota` tidak lagi di sini — riwayat nota hanya dibuka lewat halaman Jual,
   // sama seperti riwayat ambil lewat halaman Ambil. Yang menyala saat membuka
   // riwayat nota adalah tab Jual (lihat `jugaAktifDi` di bawah).
-  const diLainnya = ['/opname', '/kelola', '/riwayat'].some((p) =>
+  const diLainnya = ['/opname', '/kelola', '/riwayat', '/laporan'].some((p) =>
     lokasi.pathname.startsWith(p),
   )
 
@@ -105,6 +105,13 @@ export default function Navigasi({
                 ini tanpa menambah jalan baru ke mana pun.
               */}
               <nav className="space-y-1">
+                {admin && (
+                  <BarisPanel
+                    label="Laporan penjualan"
+                    ket="Omzet per hari, minggu, bulan, dan barang apa saja yang terjual"
+                    onClick={() => navigate('/laporan')}
+                  />
+                )}
                 <BarisPanel
                   label="Hitung fisik"
                   ket="Hitung ulang, tambah, atau kurangi stok"

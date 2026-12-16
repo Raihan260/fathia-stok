@@ -15,6 +15,7 @@ import Jual from './pages/Jual'
 import Ambil from './pages/Ambil'
 import RiwayatAmbil from './pages/RiwayatAmbil'
 import PerluTambah from './pages/PerluTambah'
+import Laporan from './pages/Laporan'
 import Nota, { NotaDetail } from './pages/Nota'
 import RiwayatStok from './pages/RiwayatStok'
 import Kelola from './pages/Kelola'
@@ -162,6 +163,10 @@ export default function App() {
             <Route
               path="/riwayat"
               element={admin ? <RiwayatStok /> : <Navigate to="/" replace />}
+            />
+            <Route
+              path="/laporan"
+              element={admin ? <Laporan /> : <Navigate to="/" replace />}
             />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
